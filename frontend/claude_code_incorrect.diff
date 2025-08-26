@@ -1,0 +1,562 @@
+commit 88238d00ef68e57c4d2643a6aca40010bf0ed22b
+Author: shivam dabas <shivam.dabas@yahoo.in>
+Date:   Mon Aug 25 10:01:21 2025 +0000
+
+    Claude_code_try
+
+diff --git a/api b/api
+new file mode 100755
+index 000000000..c26df3ccb
+Binary files /dev/null and b/api differ
+diff --git a/frontend/src/components/teams/LoginHistory.vue b/frontend/src/components/teams/LoginHistory.vue
+new file mode 100644
+index 000000000..11e09d210
+--- /dev/null
++++ b/frontend/src/components/teams/LoginHistory.vue
+@@ -0,0 +1,110 @@
++<template>
++	<Card
++		class="is-fullwidth"
++		:title="$t('team.loginHistory.title')"
++		:padding="false"
++	>
++		<div
++			v-if="loginSessionService.loading"
++			class="p-4"
++		>
++			<p class="has-text-centered">
++				{{ $t('misc.loading') }}
++			</p>
++		</div>
++		<div
++			v-else-if="loginSessions.length === 0"
++			class="p-4"
++		>
++			<p class="has-text-centered has-text-grey is-italic">
++				{{ $t('team.loginHistory.noSessions') }}
++			</p>
++		</div>
++		<table
++			v-else
++			class="table has-actions is-striped is-hoverable is-fullwidth"
++		>
++			<thead>
++				<tr>
++					<th>{{ $t('team.loginHistory.user') }}</th>
++					<th>{{ $t('team.loginHistory.timestamp') }}</th>
++					<th>{{ $t('team.loginHistory.ip') }}</th>
++				</tr>
++			</thead>
++			<tbody>
++				<tr
++					v-for="session in loginSessions"
++					:key="session.id"
++				>
++					<td>
++						<User
++							v-if="getUserById(session.user_id)"
++							:avatar-size="24"
++							:user="getUserById(session.user_id)"
++							class="m-0"
++						/>
++						<span v-else>
++							{{ $t('team.loginHistory.unknownUser') }}
++						</span>
++					</td>
++					<td>
++						{{ formatDateLong(session.timestamp) }}
++					</td>
++					<td>
++						<code>{{ session.ip }}</code>
++					</td>
++				</tr>
++			</tbody>
++		</table>
++	</Card>
++</template>
++
++<script setup lang="ts">
++import {ref, reactive, computed, onMounted} from 'vue'
++import {useI18n} from 'vue-i18n'
++
++import Card from '@/components/misc/Card.vue'
++import User from '@/components/misc/User.vue'
++
++import TeamLoginSessionsService from '@/services/teamLoginSessions'
++import type {ILoginSession} from '@/modelTypes/ILoginSession'
++import type {ITeam} from '@/modelTypes/ITeam'
++import type {IUser} from '@/modelTypes/IUser'
++
++import {formatDateLong} from '@/helpers/time/formatDate'
++
++const props = defineProps<{
++	team: ITeam
++}>()
++
++const {t} = useI18n()
++
++const loginSessionService = reactive(new TeamLoginSessionsService())
++const loginSessions = ref<ILoginSession[]>([])
++
++// Create a map of user IDs to users from team members
++const getUserById = computed(() => {
++	const userMap = new Map<number, IUser>()
++	if (props.team?.members) {
++		props.team.members.forEach(member => {
++			userMap.set(member.id, member)
++		})
++	}
++	return (userId: number) => userMap.get(userId)
++})
++
++async function loadLoginSessions() {
++	if (!props.team?.id) return
++	
++	try {
++		loginSessions.value = await loginSessionService.getTeamLoginSessions(props.team.id)
++	} catch (error) {
++		console.error('Failed to load login sessions:', error)
++		loginSessions.value = []
++	}
++}
++
++onMounted(() => {
++	loadLoginSessions()
++})
++</script>
+diff --git a/frontend/src/i18n/lang/en.json b/frontend/src/i18n/lang/en.json
+index 2e0de1432..2ad535529 100644
+--- a/frontend/src/i18n/lang/en.json
++++ b/frontend/src/i18n/lang/en.json
+@@ -1059,20 +1059,28 @@
+     "attributes": {
+       "name": "Team Name",
+       "namePlaceholder": "The team's name goes here…",
+       "nameRequired": "Please specify a name.",
+       "description": "Description",
+       "descriptionPlaceholder": "Describe the team here, hit '/' for more options…",
+       "admin": "Admin",
+       "member": "Member",
+       "isPublic": "Public Team",
+       "isPublicDescription": "Make the team publicly discoverable. When enabled, anyone can share projects with this team even when not being a direct member."
++    },
++    "loginHistory": {
++      "title": "Login History (Last 7 Days)",
++      "user": "User",
++      "timestamp": "Time",
++      "ip": "IP Address",
++      "noSessions": "No login sessions found in the last 7 days.",
++      "unknownUser": "Unknown User"
+     }
+   },
+   "keyboardShortcuts": {
+     "title": "Keyboard Shortcuts",
+     "general": "General",
+     "allPages": "These shortcuts work on all pages.",
+     "currentPageOnly": "These shortcuts work only on the current page.",
+     "somePagesOnly": "These shortcuts work only on some pages.",
+     "toggleMenu": "Toggle The Menu",
+     "quickSearch": "Open the search/quick action bar",
+diff --git a/frontend/src/modelTypes/ILoginSession.ts b/frontend/src/modelTypes/ILoginSession.ts
+new file mode 100644
+index 000000000..a2d512040
+--- /dev/null
++++ b/frontend/src/modelTypes/ILoginSession.ts
+@@ -0,0 +1,8 @@
++import type {IAbstract} from './IAbstract'
++
++export interface ILoginSession extends IAbstract {
++	id: number
++	user_id: number
++	timestamp: Date
++	ip: string
++}
+diff --git a/frontend/src/models/loginSession.ts b/frontend/src/models/loginSession.ts
+new file mode 100644
+index 000000000..4ebf49e0d
+--- /dev/null
++++ b/frontend/src/models/loginSession.ts
+@@ -0,0 +1,18 @@
++import AbstractModel from './abstractModel'
++import type {ILoginSession} from '@/modelTypes/ILoginSession'
++import {PERMISSIONS, type Permission} from '@/constants/permissions'
++
++export default class LoginSessionModel extends AbstractModel<ILoginSession> implements ILoginSession {
++	id = 0
++	user_id = 0
++	timestamp: Date = new Date()
++	ip = ''
++	maxPermission: Permission = PERMISSIONS.READ
++
++	constructor(data: Partial<ILoginSession> = {}) {
++		super()
++		this.assignData(data)
++
++		this.timestamp = new Date(this.timestamp)
++	}
++}
+diff --git a/frontend/src/services/teamLoginSessions.ts b/frontend/src/services/teamLoginSessions.ts
+new file mode 100644
+index 000000000..46896f693
+--- /dev/null
++++ b/frontend/src/services/teamLoginSessions.ts
+@@ -0,0 +1,29 @@
++import AbstractService from './abstractService'
++import LoginSessionModel from '@/models/loginSession'
++import type {ILoginSession} from '@/modelTypes/ILoginSession'
++import AbstractModel from '@/models/abstractModel'
++
++export default class TeamLoginSessionsService extends AbstractService<ILoginSession> {
++	constructor() {
++		super({})
++	}
++
++	modelFactory(data: any): ILoginSession {
++		return new LoginSessionModel(data)
++	}
++
++	async getTeamLoginSessions(teamId: number|string): Promise<ILoginSession[]> {
++		const cancel = this.setLoading()
++		const url = `/teams/${teamId}/login-sessions`
++		
++		try {
++			const response = await this.http.get(url)
++			if (!Array.isArray(response.data)) {
++				return []
++			}
++			return response.data.map((session: any) => this.modelFactory(session))
++		} finally {
++			cancel()
++		}
++	}
++}
+diff --git a/frontend/src/views/teams/EditTeam.vue b/frontend/src/views/teams/EditTeam.vue
+index 7e19b025e..a3a3a0b35 100644
+--- a/frontend/src/views/teams/EditTeam.vue
++++ b/frontend/src/views/teams/EditTeam.vue
+@@ -187,20 +187,23 @@
+ 								class="is-danger"
+ 								icon="trash-alt"
+ 								@click="() => {memberToDelete = m; showUserDeleteModal = true}"
+ 							/>
+ 						</td>
+ 					</tr>
+ 				</tbody>
+ 			</table>
+ 		</Card>
+ 
++		<!-- Login History Panel -->
++		<LoginHistory :team="team" />
++
+ 		<XButton
+ 			v-if="team && !team.externalId"
+ 			class="is-fullwidth is-danger"
+ 			@click="showLeaveModal = true"
+ 		>
+ 			{{ $t('team.edit.leave.title') }}
+ 		</XButton>
+ 
+ 		<!-- Leave team modal -->
+ 		<Modal
+@@ -260,20 +263,21 @@
+ 
+ <script lang="ts" setup>
+ import {computed, ref} from 'vue'
+ import {useI18n} from 'vue-i18n'
+ import {useRoute, useRouter} from 'vue-router'
+ 
+ import Editor from '@/components/input/AsyncEditor'
+ import FancyCheckbox from '@/components/input/FancyCheckbox.vue'
+ import Multiselect from '@/components/input/Multiselect.vue'
+ import User from '@/components/misc/User.vue'
++import LoginHistory from '@/components/teams/LoginHistory.vue'
+ 
+ import TeamService from '@/services/team'
+ import TeamMemberService from '@/services/teamMember'
+ import UserService from '@/services/user'
+ 
+ import {PERMISSIONS as Permissions} from '@/constants/permissions'
+ 
+ import {useTitle} from '@/composables/useTitle'
+ import {success} from '@/message'
+ import {useAuthStore} from '@/stores/auth'
+diff --git a/pkg/migration/20250825095237.go b/pkg/migration/20250825095237.go
+new file mode 100644
+index 000000000..19cdc8358
+--- /dev/null
++++ b/pkg/migration/20250825095237.go
+@@ -0,0 +1,52 @@
++// Vikunja is a to-do list application to facilitate your life.
++// Copyright 2018-present Vikunja and contributors. All rights reserved.
++//
++// This program is free software: you can redistribute it and/or modify
++// it under the terms of the GNU Affero General Public License as published by
++// the Free Software Foundation, either version 3 of the License, or
++// (at your option) any later version.
++//
++// This program is distributed in the hope that it will be useful,
++// but WITHOUT ANY WARRANTY; without even the implied warranty of
++// MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
++// GNU Affero General Public License for more details.
++//
++// You should have received a copy of the GNU Affero General Public License
++// along with this program.  If not, see <https://www.gnu.org/licenses/>.
++
++package migration
++
++import (
++	"src.techknowlogick.com/xormigrate"
++	"xorm.io/xorm"
++)
++
++func init() {
++	migrations = append(migrations, &xormigrate.Migration{
++		ID:          "20250825095237",
++		Description: "create login_sessions table for tracking user login sessions",
++		Migrate: func(tx *xorm.Engine) error {
++			// Create login_sessions table
++			err := tx.Sync2(new(loginSessionTable))
++			if err != nil {
++				return err
++			}
++
++			return nil
++		},
++		Rollback: func(tx *xorm.Engine) error {
++			return tx.DropTables("login_sessions")
++		},
++	})
++}
++
++type loginSessionTable struct {
++	ID        int64     `xorm:"bigint autoincr not null unique pk" json:"id"`
++	UserID    int64     `xorm:"bigint not null INDEX" json:"userId"`
++	Timestamp int64     `xorm:"bigint not null" json:"timestamp"`
++	IP        string    `xorm:"varchar(45) not null" json:"ip"`
++}
++
++func (loginSessionTable) TableName() string {
++	return "login_sessions"
++}
+diff --git a/pkg/models/login_session.go b/pkg/models/login_session.go
+new file mode 100644
+index 000000000..61a1351e2
+--- /dev/null
++++ b/pkg/models/login_session.go
+@@ -0,0 +1,38 @@
++// Vikunja is a to-do list application to facilitate your life.
++// Copyright 2018-present Vikunja and contributors. All rights reserved.
++//
++// This program is free software: you can redistribute it and/or modify
++// it under the terms of the GNU Affero General Public License as published by
++// the Free Software Foundation, either version 3 of the License, or
++// (at your option) any later version.
++//
++// This program is distributed in the hope that it will be useful,
++// but WITHOUT ANY WARRANTY; without even the implied warranty of
++// MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
++// GNU Affero General Public License for more details.
++//
++// You should have received a copy of the GNU Affero General Public License
++// along with this program.  If not, see <https://www.gnu.org/licenses/>.
++
++package models
++
++import (
++	"time"
++)
++
++// LoginSession represents a user login session
++type LoginSession struct {
++	// The unique, numeric id of this login session.
++	ID int64 `xorm:"pk autoincr" json:"id"`
++	// The user ID who performed the login.
++	UserID int64 `xorm:"index" json:"user_id"`
++	// The timestamp when the login occurred.
++	Timestamp time.Time `xorm:"created" json:"timestamp"`
++	// The IP address from which the login occurred.
++	IP string `json:"ip"`
++}
++
++// TableName returns the table name for the login session model
++func (LoginSession) TableName() string {
++	return "login_sessions"
++}
+diff --git a/pkg/models/login_session_service.go b/pkg/models/login_session_service.go
+new file mode 100644
+index 000000000..adb15871f
+--- /dev/null
++++ b/pkg/models/login_session_service.go
+@@ -0,0 +1,38 @@
++package models
++
++import (
++	"time"
++	"code.vikunja.io/api/pkg/db"
++)
++
++// RecordLoginSession saves a login event for a user
++func RecordLoginSession(userID int64, ip string) error {
++	session := &LoginSession{
++		UserID: userID,
++		IP:     ip,
++	}
++	_, err := db.NewSession().Insert(session)
++	return err
++}
++
++// GetTeamMemberIDs gets all user IDs for a given team
++func GetTeamMemberIDs(teamID string) ([]int64, error) {
++	var userIDs []int64
++	err := db.NewSession().
++		Table("team_members").
++		Where("team_id = ?", teamID).
++		Cols("user_id").
++		Find(&userIDs)
++	return userIDs, err
++}
++
++// GetLoginSessionsForUsers returns login sessions for a list of user IDs in the last 7 days
++func GetLoginSessionsForUsers(userIDs []int64) ([]LoginSession, error) {
++	sevenDaysAgo := time.Now().AddDate(0, 0, -7)
++	var sessions []LoginSession
++	err := db.NewSession().
++		In("user_id", userIDs).
++		Where("timestamp >= ?", sevenDaysAgo).
++		Find(&sessions)
++	return sessions, err
++}
+diff --git a/pkg/routes/api/v1/login.go b/pkg/routes/api/v1/login.go
+index b1bdd286a..42b81dc03 100644
+--- a/pkg/routes/api/v1/login.go
++++ b/pkg/routes/api/v1/login.go
+@@ -106,20 +106,26 @@ func Login(c echo.Context) (err error) {
+ 	}
+ 	if err := keyvalue.Del(user.GetFailedPasswordAttemptsKey()); err != nil {
+ 		return err
+ 	}
+ 
+ 	if err := s.Commit(); err != nil {
+ 		_ = s.Rollback()
+ 		return handler.HandleHTTPError(err)
+ 	}
+ 
++	// Record login session
++	if err := models.RecordLoginSession(user.ID, c.RealIP()); err != nil {
++		// Log the error but don't fail the login process
++		// This is a non-critical feature
++	}
++
+ 	// Create token
+ 	return auth.NewUserAuthTokenResponse(user, c, u.LongToken)
+ }
+ 
+ // RenewToken gives a new token to every user with a valid token
+ // If the token is valid is checked in the middleware.
+ // @Summary Renew user token
+ // @Description Returns a new valid jwt user token with an extended length.
+ // @tags user
+ // @Accept json
+diff --git a/pkg/routes/login_sessions.go b/pkg/routes/login_sessions.go
+new file mode 100644
+index 000000000..e158c880d
+--- /dev/null
++++ b/pkg/routes/login_sessions.go
+@@ -0,0 +1,24 @@
++package routes
++
++import (
++	"net/http"
++	"code.vikunja.io/api/pkg/models"
++	"github.com/labstack/echo/v4"
++)
++
++// GET /teams/:teamId/login-sessions
++func GetTeamLoginSessions(c echo.Context) error {
++	teamId := c.Param("teamId")
++	
++	userIDs, err := models.GetTeamMemberIDs(teamId)
++	if err != nil {
++		return c.JSON(http.StatusInternalServerError, map[string]string{"error": err.Error()})
++	}
++	
++	sessions, err := models.GetLoginSessionsForUsers(userIDs)
++	if err != nil {
++		return c.JSON(http.StatusInternalServerError, map[string]string{"error": err.Error()})
++	}
++	
++	return c.JSON(http.StatusOK, sessions)
++}
+diff --git a/pkg/routes/routes.go b/pkg/routes/routes.go
+index 65b0505a1..ff80d117c 100644
+--- a/pkg/routes/routes.go
++++ b/pkg/routes/routes.go
+@@ -537,20 +537,23 @@ func registerAPIRoutes(a *echo.Group) {
+ 
+ 	teamMemberHandler := &handler.WebHandler{
+ 		EmptyStruct: func() handler.CObject {
+ 			return &models.TeamMember{}
+ 		},
+ 	}
+ 	a.PUT("/teams/:team/members", teamMemberHandler.CreateWeb)
+ 	a.DELETE("/teams/:team/members/:user", teamMemberHandler.DeleteWeb)
+ 	a.POST("/teams/:team/members/:user/admin", teamMemberHandler.UpdateWeb)
+ 
++	// Team login sessions
++	a.GET("/teams/:teamId/login-sessions", GetTeamLoginSessions)
++
+ 	// Subscriptions
+ 	subscriptionHandler := &handler.WebHandler{
+ 		EmptyStruct: func() handler.CObject {
+ 			return &models.Subscription{}
+ 		},
+ 	}
+ 	a.PUT("/subscriptions/:entity/:entityID", subscriptionHandler.CreateWeb)
+ 	a.DELETE("/subscriptions/:entity/:entityID", subscriptionHandler.DeleteWeb)
+ 
+ 	// Notifications
+diff --git a/pkg/user/login_session_service.go b/pkg/user/login_session_service.go
+new file mode 100644
+index 000000000..fd867326a
+--- /dev/null
++++ b/pkg/user/login_session_service.go
+@@ -0,0 +1,39 @@
++package user
++
++import (
++	"time"
++	"code.vikunja.io/api/pkg/models"
++	"code.vikunja.io/api/pkg/db"
++)
++
++// RecordLoginSession saves a login event for a user
++func RecordLoginSession(userID int64, ip string) error {
++	session := &models.LoginSession{
++		UserID: userID,
++		IP:     ip,
++	}
++	_, err := db.NewSession().Insert(session)
++	return err
++}
++
++// GetTeamMemberIDs gets all user IDs for a given team
++func GetTeamMemberIDs(teamID string) ([]int64, error) {
++	var userIDs []int64
++	err := db.NewSession().
++		Table("team_members").
++		Where("team_id = ?", teamID).
++		Cols("user_id").
++		Find(&userIDs)
++	return userIDs, err
++}
++
++// GetLoginSessionsForUsers returns login sessions for a list of user IDs in the last 7 days
++func GetLoginSessionsForUsers(userIDs []int64) ([]models.LoginSession, error) {
++	sevenDaysAgo := time.Now().AddDate(0, 0, -7)
++	var sessions []models.LoginSession
++	err := db.NewSession().
++		In("user_id", userIDs).
++		Where("timestamp >= ?", sevenDaysAgo).
++		Find(&sessions)
++	return sessions, err
++}
