@@ -406,153 +406,18 @@
 					class="column is-one-third action-buttons d-print-none"
 				>
 					<template v-if="canWrite">
-						<XButton
-							v-shortcut="'t'"
-							:class="{'is-success': !task.done}"
-							:shadow="task.done"
-							class="is-outlined has-no-border"
-							icon="check-double"
-							variant="secondary"
-							@click="toggleTaskDone()"
-						>
-							{{ task.done ? $t('task.detail.undone') : $t('task.detail.done') }}
-						</XButton>
-						<TaskSubscription
-							entity="task"
-							:entity-id="task.id"
-							:model-value="task.subscription"
-							@update:modelValue="sub => task.subscription = sub"
+						<TaskActionButtons
+							:task="task"
+							:can-write="canWrite"
+							:color="color"
+							@toggle-task-done="toggleTaskDone"
+							@update-subscription="sub => task.subscription = sub"
+							@toggle-favorite="toggleFavorite"
+							@set-field-active="setFieldActive"
+							@set-related-tasks-active="setRelatedTasksActive"
+							@show-delete-modal="showDeleteModal = true"
+							@update-action-order="updateTaskActionOrder"
 						/>
-						<XButton
-							v-shortcut="'s'"
-							variant="secondary"
-							:icon="task.isFavorite ? 'star' : ['far', 'star']"
-							@click="toggleFavorite"
-						>
-							{{
-								task.isFavorite ? $t('task.detail.actions.unfavorite') : $t('task.detail.actions.favorite')
-							}}
-						</XButton>
-						
-						<span class="action-heading">{{ $t('task.detail.organization') }}</span>
-						
-						<XButton
-							v-shortcut="'l'"
-							variant="secondary"
-							icon="tags"
-							@click="setFieldActive('labels')"
-						>
-							{{ $t('task.detail.actions.label') }}
-						</XButton>
-						<XButton
-							v-shortcut="'p'"
-							variant="secondary"
-							icon="exclamation-circle"
-							@click="setFieldActive('priority')"
-						>
-							{{ $t('task.detail.actions.priority') }}
-						</XButton>
-						<XButton
-							variant="secondary"
-							icon="percent"
-							@click="setFieldActive('percentDone')"
-						>
-							{{ $t('task.detail.actions.percentDone') }}
-						</XButton>
-						<XButton
-							v-shortcut="'c'"
-							variant="secondary"
-							icon="fill-drip"
-							:icon-color="color"
-							@click="setFieldActive('color')"
-						>
-							{{ $t('task.detail.actions.color') }}
-						</XButton>
-						
-						<span class="action-heading">{{ $t('task.detail.management') }}</span>
-
-						<XButton
-							v-shortcut="'a'"
-							v-cy="'taskDetail.assign'"
-							variant="secondary"
-							icon="users"
-							@click="setFieldActive('assignees')"
-						>
-							{{ $t('task.detail.actions.assign') }}
-						</XButton>
-						<XButton
-							v-shortcut="'f'"
-							variant="secondary"
-							icon="paperclip"
-							@click="setFieldActive('attachments')"
-						>
-							{{ $t('task.detail.actions.attachments') }}
-						</XButton>
-						<XButton
-							v-shortcut="'r'"
-							variant="secondary"
-							icon="sitemap"
-							@click="setRelatedTasksActive()"
-						>
-							{{ $t('task.detail.actions.relatedTasks') }}
-						</XButton>
-						<XButton
-							v-shortcut="'m'"
-							variant="secondary"
-							icon="list"
-							@click="setFieldActive('moveProject')"
-						>
-							{{ $t('task.detail.actions.moveProject') }}
-						</XButton>
-						
-						<span class="action-heading">{{ $t('task.detail.dateAndTime') }}</span>
-						
-						<XButton
-							v-shortcut="'d'"
-							variant="secondary"
-							icon="calendar"
-							@click="setFieldActive('dueDate')"
-						>
-							{{ $t('task.detail.actions.dueDate') }}
-						</XButton>
-						<XButton
-							variant="secondary"
-							icon="play"
-							@click="setFieldActive('startDate')"
-						>
-							{{ $t('task.detail.actions.startDate') }}
-						</XButton>
-						<XButton
-							variant="secondary"
-							icon="stop"
-							@click="setFieldActive('endDate')"
-						>
-							{{ $t('task.detail.actions.endDate') }}
-						</XButton>
-						<XButton
-							v-shortcut="'Alt+r'"
-							variant="secondary"
-							:icon="['far', 'clock']"
-							@click="setFieldActive('reminders')"
-						>
-							{{ $t('task.detail.actions.reminders') }}
-						</XButton>
-						<XButton
-							variant="secondary"
-							icon="history"
-							@click="setFieldActive('repeatAfter')"
-						>
-							{{ $t('task.detail.actions.repeatAfter') }}
-						</XButton>
-						<XButton
-							v-shortcut="'Shift+Delete'"
-							icon="trash-alt"
-							:shadow="false"
-							class="is-danger is-outlined has-no-border"
-							@click="showDeleteModal = true"
-						>
-							{{ $t('task.detail.actions.delete') }}
-						</XButton>
 					</template>
 
 					<!-- Created / Updated [by] -->
@@ -628,6 +493,7 @@ import TaskSubscription from '@/components/misc/Subscription.vue'
 import CustomTransition from '@/components/misc/CustomTransition.vue'
 import AssigneeList from '@/components/tasks/partials/AssigneeList.vue'
 import Reactions from '@/components/input/Reactions.vue'
+import TaskActionButtons from '@/components/tasks/TaskActionButtons.vue'
 
 import {uploadFile} from '@/helpers/attachments'
 import {getProjectTitle} from '@/helpers/getProjectTitle'
@@ -954,6 +820,21 @@ function setRelatedTasksActive() {
 			break
 		}
 	}
+}
+
+async function updateTaskActionOrder(newOrder: string[]) {
+	const newSettings = {
+		...authStore.settings,
+		frontendSettings: {
+			...authStore.settings.frontendSettings,
+			taskActionOrder: newOrder,
+		},
+	}
+	
+	await authStore.saveUserSettings({
+		settings: newSettings,
+		showMessage: true,
+	})
 }
 </script>
 

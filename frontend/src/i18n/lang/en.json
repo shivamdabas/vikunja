@@ -838,7 +838,10 @@
         "color": "Set Color",
         "delete": "Delete",
         "favorite": "Add to Favorites",
-        "unfavorite": "Remove from Favorites"
+        "unfavorite": "Remove from Favorites",
+        "customizeOrder": "Customize Order",
+        "saveOrder": "Save Order",
+        "customizeInstruction": "Drag and drop to reorder task actions. The 'Mark Task Done' option will always remain at the top."
       }
     },
     "attributes": {
