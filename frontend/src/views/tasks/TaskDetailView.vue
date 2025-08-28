@@ -417,6 +417,7 @@
 							@set-related-tasks-active="setRelatedTasksActive"
 							@show-delete-modal="showDeleteModal = true"
 							@update-action-order="updateTaskActionOrder"
+							@update-section-order="updateTaskSectionOrder"
 						/>
 					</template>
 
@@ -823,6 +824,8 @@ function setRelatedTasksActive() {
 }
 
 async function updateTaskActionOrder(newOrder: string[]) {
+	console.log('TaskDetailView: updateTaskActionOrder called with:', newOrder)
+	
 	const newSettings = {
 		...authStore.settings,
 		frontendSettings: {
@@ -831,10 +834,44 @@ async function updateTaskActionOrder(newOrder: string[]) {
 		},
 	}
 	
-	await authStore.saveUserSettings({
-		settings: newSettings,
-		showMessage: true,
-	})
+	console.log('TaskDetailView: Saving settings:', newSettings.frontendSettings.taskActionOrder)
+	console.log('TaskDetailView: Full settings object:', newSettings)
+	
+	try {
+		await authStore.saveUserSettings({
+			settings: newSettings,
+			showMessage: true,
+		})
+		console.log('TaskDetailView: Settings saved successfully')
+	} catch (error) {
+		console.error('TaskDetailView: Error saving settings:', error)
+		throw error
+	}
+}
+
+async function updateTaskSectionOrder(newOrder: string[]) {
+	console.log('TaskDetailView: updateTaskSectionOrder called with:', newOrder)
+	
+	const newSettings = {
+		...authStore.settings,
+		frontendSettings: {
+			...authStore.settings.frontendSettings,
+			taskSectionOrder: newOrder,
+		},
+	}
+	
+	console.log('TaskDetailView: Saving section order:', newSettings.frontendSettings.taskSectionOrder)
+	
+	try {
+		await authStore.saveUserSettings({
+			settings: newSettings,
+			showMessage: false, // Don't show message for section reordering
+		})
+		console.log('TaskDetailView: Section order saved successfully')
+	} catch (error) {
+		console.error('TaskDetailView: Error saving section order:', error)
+		throw error
+	}
 }
 </script>
 

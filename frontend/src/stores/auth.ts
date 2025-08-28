@@ -396,6 +396,7 @@ export const useAuthStore = defineStore('auth', () => {
 		settings: IUserSettings,
 		showMessage: boolean,
 	}) {
+		console.log('AuthStore: saveUserSettings called with:', settings)
 		const userSettingsService = new UserSettingsService()
 
 		const cancel = setModuleLoading(setIsLoadingGeneralSettings)
@@ -408,10 +409,13 @@ export const useAuthStore = defineStore('auth', () => {
 					language: null,
 				}
 			}
+			console.log('AuthStore: About to call userSettingsService.update with:', settingsUpdate)
 			const updateSettingsPromise = userSettingsService.update(settingsUpdate)
 			setUserSettings(settingsUpdate)
 			await setLanguage(settings.language)
+			console.log('AuthStore: Waiting for updateSettingsPromise to complete')
 			await updateSettingsPromise
+			console.log('AuthStore: updateSettingsPromise completed successfully')
 			if (oldName !== undefined && oldName !== settingsUpdate.name) {
 				const {avatarProvider} = await (new AvatarService()).get({})
 				if (avatarProvider === 'initials') {
@@ -422,6 +426,7 @@ export const useAuthStore = defineStore('auth', () => {
 				success({message: i18n.global.t('user.settings.general.savedSuccess')})
 			}
 		} catch (e) {
+			console.error('AuthStore: Error in saveUserSettings:', e)
 			error(e)
 		} finally {
 			cancel()
