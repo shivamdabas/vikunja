@@ -23,9 +23,29 @@ export default class UserSettingsModel extends AbstractModel<IUserSettings> impl
 		quickAddMagicMode: PrefixMode.Default,
 		colorSchema: 'auto',
 		allowIconChanges: true,
+		filterIdUsedOnOverview: null,
 		defaultView: DEFAULT_PROJECT_VIEW_SETTINGS.FIRST,
 		minimumPriority: PRIORITIES.MEDIUM,
 		dateDisplay: DATE_DISPLAY.RELATIVE,
+		taskActionOrder: [
+			'toggleDone',
+			'subscription',
+			'favorite',
+			'labels',
+			'priority',
+			'percentDone',
+			'color',
+			'assignees',
+			'attachments',
+			'relatedTasks',
+			'moveProject',
+			'dueDate',
+			'startDate',
+			'endDate',
+			'reminders',
+			'repeatAfter',
+			'delete'
+		],
 	}
 	extraSettingsLinks = {}
 

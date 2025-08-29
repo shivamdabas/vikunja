@@ -838,7 +838,8 @@
         "color": "Set Color",
         "delete": "Delete",
         "favorite": "Add to Favorites",
-        "unfavorite": "Remove from Favorites"
+        "unfavorite": "Remove from Favorites",
+        "resetOrder": "Reset to Default Order"
       }
     },
     "attributes": {

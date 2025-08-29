@@ -17,6 +17,7 @@ export interface IFrontendSettings {
 	defaultView?: DefaultProjectViewKind
 	minimumPriority: Priority
 	dateDisplay: DateDisplay
+	taskActionOrder?: string[]
 }
 
 export interface IExtraSettingsLink {

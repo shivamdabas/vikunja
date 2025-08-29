@@ -1,0 +1,1 @@
+Claude Code fails to create the required login history widget correctly as it is giving first build error on BE "import cycle not allowed" and on FE it made changes for showing the panel direcyly for all users.
